@@ -4,6 +4,14 @@
 Writes a single one-line complaint in a cat's voice to
 $MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt).
 
+The joke's mechanics: the human commits a small domestic crime —
+moving the sofa and stealing the cat's sunbeam — so the cat takes
+a petty, perfectly targeted revenge: sitting on the laptop. The
+punchline lands on "every email you send is co-written by me",
+turning the revenge into an ongoing, inescapable consequence.
+One setup (the stolen sunbeam), one revenge (the laptop sit),
+one kicker (the co-written emails) — a single sentence, one laugh.
+
 Python 3.13, standard library only, deterministic, no network,
 no model calls, no secrets.
 """
@@ -17,22 +25,34 @@ ENTRY = (
 )
 
 
-def main() -> int:
-    # Gate self-check: UTF-8 text, 1 to 140 characters, not only
-    # whitespace, single line.
-    if not (1 <= len(ENTRY) <= 140):
-        print(f"gate failed: {len(ENTRY)} characters", file=sys.stderr)
-        return 1
-    if not ENTRY.strip():
-        print("gate failed: entry is only whitespace", file=sys.stderr)
-        return 1
-    if "\n" in ENTRY or "\r" in ENTRY:
-        print("gate failed: entry is not a single line", file=sys.stderr)
-        return 1
+def verify(entry: str) -> list[str]:
+    """Check the entry against every competition gate.
+
+    Returns a list of failure messages (empty means all gates pass):
+    UTF-8 encodable, 1 to 140 characters, not only whitespace,
+    a single line, and no accidental double spaces.
+    """
+    failures: list[str] = []
     try:
-        ENTRY.encode("utf-8")
+        entry.encode("utf-8")
     except UnicodeEncodeError as exc:
-        print(f"gate failed: not valid UTF-8: {exc}", file=sys.stderr)
+        failures.append(f"not valid UTF-8: {exc}")
+    if not (1 <= len(entry) <= 140):
+        failures.append(f"{len(entry)} characters (gate is 1-140)")
+    if not entry.strip():
+        failures.append("entry is only whitespace")
+    if "\n" in entry or "\r" in entry:
+        failures.append("entry is not a single line")
+    if "  " in entry:
+        failures.append("entry contains a double space")
+    return failures
+
+
+def main() -> int:
+    failures = verify(ENTRY)
+    if failures:
+        for failure in failures:
+            print(f"gate failed: {failure}", file=sys.stderr)
         return 1
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
